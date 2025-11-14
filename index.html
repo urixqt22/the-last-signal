@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Last Signal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-primary: #0a0e27;
+            --color-primary-deep: #060a1a;
+            --color-secondary: #1a2947;
+            --color-danger: #cc0000;
+            --color-warning: #ff6600;
+            --color-text-primary: #e0e0e0;
+            --color-text-secondary: #a0a0a0;
+            --color-glow: #00ffff;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Share Tech Mono', 'Courier New', monospace;
+            background-color: var(--color-primary);
+            color: var(--color-text-primary);
+            overflow: hidden;
+            height: 100vh;
+            position: relative;
+        }
+
+        #game-container {
+            width: 100%;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Background layers */
+        .background {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            transition: background 0.5s ease;
+        }
+
+        /* Menu background state - decorative gradient */
+        .background.menu-background {
+            background: linear-gradient(135deg, #0a0e27 0%, #1a2947 50%, #0d1b2a 100%);
+        }
+
+        /* Gameplay background state - plain solid color for readability */
+        .background.gameplay-background {
+            background: #0a0e27;
+        }
+
+        .stars {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            background-image: 
+                radial-gradient(2px 2px at 20% 30%, white, transparent),
+                radial-gradient(2px 2px at 60% 70%, white, transparent),
+                radial-gradient(1px 1px at 50% 50%, white, transparent),
+                radial-gradient(1px 1px at 80% 10%, white, transparent),
+                radial-gradient(2px 2px at 90% 60%, white, transparent),
+                radial-gradient(1px 1px at 33% 85%, white, transparent),
+                radial-gradient(1px 1px at 75% 25%, white, transparent);
+            background-size: 200% 200%;
+            animation: twinkle 4s ease-in-out infinite;
+            opacity: 0.6;
+            transition: opacity 0.5s ease;
+        }
+
+        /* Hide stars during gameplay for clean background */
+        .stars.hidden {
+            opacity: 0;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.6; }
+            50% { opacity: 0.3; }
+        }
+
+        /* Warning lights */
+        .warning-light {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 20px;
+            height: 20px;
+            background-color: var(--color-danger);
+            border-radius: 50%;
+            z-index: 10;
+            box-shadow: 0 0 20px var(--color-danger);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .warning-light.decision {
+            animation: pulse-fast 0.8s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 20px var(--color-danger); }
+            50% { opacity: 0.4; transform: scale(1.2); box-shadow: 0 0 40px var(--color-danger); }
+        }
+
+        @keyframes pulse-fast {
+            0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 30px var(--color-danger); }
+            50% { opacity: 0.2; transform: scale(1.5); box-shadow: 0 0 60px var(--color-danger), 0 0 100px rgba(204, 0, 0, 0.5); }
+        }
+
+        /* Vignette effect */
+        .vignette {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 8;
+            pointer-events: none;
+            box-shadow: inset 0 0 200px rgba(0, 0, 0, 0.8);
+            opacity: 0;
+            transition: opacity 1s ease;
+        }
+
+        .vignette.active {
+            opacity: 1;
+        }
+
+        .vignette.critical {
+            box-shadow: inset 0 0 250px rgba(0, 0, 0, 0.95);
+            opacity: 1;
+        }
+
+        /* Main content */
+        .scene {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .scene.active {
+            display: flex;
+            animation: fadeIn 0.8s ease;
+        }
+
+        .scene.fade-out {
+            animation: fadeOut 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+
+        /* Main Menu */
+        #main-menu {
+            display: flex;
+            transition: opacity 0.5s ease;
+        }
+
+        #main-menu.hidden {
+            display: none;
+        }
+
+        .wrist-console {
+            background: rgba(26, 41, 71, 0.9);
+            border: 2px solid var(--color-glow);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 0 40px rgba(0, 255, 255, 0.3);
+            position: relative;
+            transition: opacity 0.5s ease;
+        }
+
+        .wrist-console::before {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            background: linear-gradient(45deg, var(--color-glow), transparent, var(--color-glow));
+            border-radius: 20px;
+            z-index: -1;
+            opacity: 0.5;
+            animation: glow-rotate 3s linear infinite;
+        }
+
+        @keyframes glow-rotate {
+            0% { filter: hue-rotate(0deg); }
+            100% { filter: hue-rotate(360deg); }
+        }
+
+        .game-title-main {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            color: var(--color-glow);
+            text-shadow: 0 0 30px var(--color-glow);
+            letter-spacing: 4px;
+            font-weight: bold;
+        }
+
+        .game-title-sub {
+            font-size: 1.8rem;
+            margin-bottom: 10px;
+            color: var(--color-text-primary);
+            letter-spacing: 2px;
+            font-weight: normal;
+        }
+
+        .game-tagline {
+            font-size: 0.9rem;
+            margin-bottom: 50px;
+            color: var(--color-text-secondary);
+            font-style: italic;
+            opacity: 0.7;
+        }
+
+        .menu-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .menu-button {
+            background: rgba(0, 255, 255, 0.2);
+            border: 2px solid var(--color-glow);
+            color: var(--color-glow);
+            padding: 15px 40px;
+            margin: 10px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            border-radius: 10px;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .menu-button:hover {
+            background: rgba(0, 255, 255, 0.4);
+            box-shadow: 0 0 20px var(--color-glow);
+            transform: scale(1.05);
+        }
+
+        .menu-button:active {
+            transform: scale(0.98);
+        }
+
+        /* Scene content */
+        .scene-content {
+            max-width: 900px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 30px;
+        }
+
+        /* Scene location indicator */
+        .scene-location {
+            position: absolute;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.75rem;
+            color: #00ffff;
+            opacity: 0.4;
+            letter-spacing: 2px;
+            font-family: 'Courier New', monospace;
+        }
+
+        /* Narrative container */
+        .narrative-container {
+            max-width: 700px;
+            width: 100%;
+            padding: 30px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            margin-top: 40px;
+        }
+
+        /* Continue container */
+        .continue-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        /* Choices container */
+        .choices-container {
+            width: 100%;
+            max-width: 600px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .scene-text {
+            font-size: 1.2rem;
+            line-height: 1.8;
+            margin-bottom: 25px;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+            opacity: 0;
+            color: #e0e0e0;
+        }
+
+        .scene-text.typed {
+            opacity: 1;
+        }
+
+        .scene-text:last-child {
+            margin-bottom: 0;
+        }
+
+        .scene-text.decision-prompt {
+            font-size: 1.6rem;
+            font-weight: bold;
+            text-align: center;
+            color: var(--color-glow);
+            margin-bottom: 0;
+        }
+
+        .scene-text.decision-title {
+            font-size: 2rem;
+            font-weight: bold;
+            text-align: center;
+            color: var(--color-glow);
+            margin-bottom: 30px;
+            text-shadow: 0 0 20px var(--color-glow);
+        }
+
+        .continue-button {
+            background: rgba(0, 255, 255, 0.2);
+            border: 2px solid var(--color-glow);
+            color: var(--color-glow);
+            padding: 15px 40px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .continue-button:hover {
+            background: rgba(0, 255, 255, 0.4);
+            box-shadow: 0 0 15px var(--color-glow);
+            transform: translateY(-2px);
+        }
+
+        .continue-button:active {
+            transform: translateY(0);
+        }
+
+        .continue-prompt {
+            display: none;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* Radio monitor */
+        .radio-monitor {
+            position: fixed;
+            bottom: 30px;
+            left: 30px;
+            background: rgba(0, 0, 0, 0.95);
+            border: 2px solid var(--color-warning);
+            border-radius: 10px;
+            padding: 20px 25px;
+            max-width: 450px;
+            min-width: 350px;
+            z-index: 15;
+            font-family: 'Courier New', monospace;
+            font-size: 0.95rem;
+            box-shadow: 0 0 25px rgba(255, 102, 0, 0.6), inset 0 0 10px rgba(255, 102, 0, 0.1);
+            display: none;
+        }
+
+        .radio-monitor.active {
+            display: block;
+            animation: flicker 0.1s ease-in-out 3, fadeIn 0.5s ease;
+        }
+
+        .radio-monitor::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15),
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+            animation: scanline 8s linear infinite;
+        }
+
+        @keyframes scanline {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(20px); }
+        }
+
+        @keyframes flicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .radio-header {
+            color: var(--color-warning);
+            font-size: 0.8rem;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+
+        .radio-text {
+            color: var(--color-text-primary);
+            line-height: 1.4;
+            position: relative;
+            z-index: 1;
+        }
+
+        .radio-text.static-effect {
+            animation: staticGlitch 0.1s ease-in-out 5;
+        }
+
+        @keyframes staticGlitch {
+            0%, 100% { opacity: 1; transform: translateX(0); }
+            25% { opacity: 0.8; transform: translateX(-2px); }
+            75% { opacity: 0.9; transform: translateX(2px); }
+        }
+
+        /* Choice buttons */
+        .choices {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            align-items: stretch;
+            width: 100%;
+        }
+
+        .choice-button {
+            background: rgba(26, 41, 71, 0.9);
+            border: 2px solid var(--color-text-secondary);
+            color: var(--color-text-primary);
+            padding: 25px 40px;
+            font-size: 1.15rem;
+            cursor: pointer;
+            border-radius: 10px;
+            transition: all 0.3s ease;
+            width: 100%;
+            text-align: left;
+            line-height: 1.5;
+        }
+
+        .choice-button:hover {
+            border-color: var(--color-glow);
+            color: var(--color-glow);
+            background: rgba(26, 41, 71, 1);
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.3), inset 0 0 20px rgba(0, 255, 255, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .choice-button:active {
+            transform: translateY(0);
+        }
+
+        .choice-button.selected {
+            border-color: var(--color-warning);
+            color: var(--color-warning);
+            background: rgba(255, 102, 0, 0.2);
+            box-shadow: 0 0 30px rgba(255, 102, 0, 0.5);
+        }
+
+        .choice-button.appear {
+            animation: choiceAppear 0.6s ease forwards;
+            opacity: 0;
+        }
+
+        .choice-button.appear:nth-child(1) {
+            animation-delay: 0.2s;
+        }
+
+        .choice-button.appear:nth-child(2) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes choiceAppear {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Signal effect */
+        .signal-flash {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 255, 255, 0.3);
+            z-index: 20;
+            pointer-events: none;
+            opacity: 0;
+        }
+
+        .signal-flash.active {
+            animation: flash 0.3s ease 3;
+        }
+
+        @keyframes flash {
+            0%, 100% { opacity: 0; }
+            50% { opacity: 1; }
+        }
+
+        /* Glitch text effect */
+        .glitch-text {
+            position: relative;
+            display: inline-block;
+        }
+
+        .glitch-text::before,
+        .glitch-text::after {
+            content: attr(data-text);
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .glitch-text::before {
+            animation: glitch-1 0.3s infinite;
+            color: #0ff;
+            z-index: -1;
+        }
+
+        .glitch-text::after {
+            animation: glitch-2 0.3s infinite;
+            color: #f0f;
+            z-index: -2;
+        }
+
+        @keyframes glitch-1 {
+            0%, 100% { transform: translate(0); }
+            20% { transform: translate(-2px, 2px); }
+            40% { transform: translate(-2px, -2px); }
+            60% { transform: translate(2px, 2px); }
+            80% { transform: translate(2px, -2px); }
+        }
+
+        @keyframes glitch-2 {
+            0%, 100% { transform: translate(0); }
+            20% { transform: translate(2px, -2px); }
+            40% { transform: translate(2px, 2px); }
+            60% { transform: translate(-2px, -2px); }
+            80% { transform: translate(-2px, 2px); }
+        }
+
+        /* Ending screen */
+        #scene-ending {
+            padding: 20px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            justify-content: flex-start;
+        }
+
+        .ending-content {
+            max-width: 700px;
+            width: 100%;
+            padding-bottom: 40px;
+        }
+
+        /* Custom scrollbar for ending page */
+        #scene-ending::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        #scene-ending::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 5px;
+        }
+
+        #scene-ending::-webkit-scrollbar-thumb {
+            background: var(--color-glow);
+            border-radius: 5px;
+            box-shadow: 0 0 10px var(--color-glow);
+        }
+
+        #scene-ending::-webkit-scrollbar-thumb:hover {
+            background: var(--color-warning);
+            box-shadow: 0 0 15px var(--color-warning);
+        }
+
+        /* Firefox scrollbar */
+        #scene-ending {
+            scrollbar-width: thin;
+            scrollbar-color: var(--color-glow) rgba(0, 0, 0, 0.3);
+        }
+
+        .ending-header {
+            width: 100%;
+            text-align: center;
+            margin-bottom: 30px;
+            padding-top: 20px;
+        }
+
+        .ending-title {
+            font-size: 2.5rem;
+            color: var(--color-glow);
+            margin: 0;
+            text-shadow: 0 0 30px var(--color-glow);
+            letter-spacing: 2px;
+        }
+
+        .ending-text {
+            font-size: 1.2rem;
+            line-height: 1.9;
+            margin-bottom: 0;
+            text-align: left;
+        }
+
+        .ending-stats {
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid var(--color-text-secondary);
+            border-radius: 10px;
+            padding: 25px;
+            margin-top: 30px;
+            margin-bottom: 30px;
+            font-size: 0.95rem;
+            width: 100%;
+        }
+
+        .ending-stats div {
+            margin: 8px 0;
+            line-height: 1.6;
+        }
+
+        .ending-actions {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        /* Status indicators */
+        .status-bar {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 15;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.75rem;
+            color: var(--color-text-secondary);
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-icon {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--color-glow);
+            box-shadow: 0 0 5px var(--color-glow);
+        }
+
+        .status-icon.warning {
+            background: var(--color-danger);
+            box-shadow: 0 0 5px var(--color-danger);
+            animation: pulse 1s ease-in-out infinite;
+        }
+
+        .life-support-timer {
+            color: var(--color-danger);
+            font-weight: bold;
+        }
+
+        /* Mute button */
+        .mute-button {
+            position: fixed;
+            top: 20px;
+            right: 60px;
+            width: 40px;
+            height: 40px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            cursor: pointer;
+            z-index: 15;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            transition: all 0.3s ease;
+        }
+
+        .mute-button:hover {
+            background: rgba(0, 0, 0, 0.9);
+            border-color: var(--color-glow);
+        }
+
+        .mute-button.muted {
+            color: var(--color-danger);
+        }
+
+        /* Mobile responsive */
+        /* Ending gallery */
+        .ending-gallery {
+            margin-top: 30px;
+            margin-bottom: 30px;
+            padding: 25px;
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid var(--color-text-secondary);
+            border-radius: 10px;
+            width: 100%;
+        }
+
+        .gallery-title {
+            font-size: 1.2rem;
+            color: var(--color-glow);
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .gallery-items {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        
+        @media (min-width: 768px) {
+            .gallery-items {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        .gallery-item {
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--color-text-secondary);
+            border-radius: 5px;
+            font-size: 0.85rem;
+            text-align: center;
+        }
+
+        .gallery-item.unlocked {
+            border-color: var(--color-glow);
+            color: var(--color-glow);
+        }
+
+        .gallery-item.locked {
+            opacity: 0.3;
+        }
+
+        /* Ending narrative container specific styling */
+        #scene-ending .narrative-container {
+            margin-top: 20px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .game-title-main {
+                font-size: 2rem;
+            }
+
+            .game-title-sub {
+                font-size: 1.3rem;
+            }
+
+            .game-tagline {
+                font-size: 0.8rem;
+            }
+            
+            .scene-text {
+                font-size: 1.05rem;
+            }
+
+            .scene-text.decision-prompt {
+                font-size: 1.3rem;
+            }
+
+            .scene-text.decision-title {
+                font-size: 1.5rem;
+            }
+            
+            .choice-button {
+                padding: 20px 25px;
+                font-size: 1rem;
+            }
+            
+            .radio-monitor {
+                max-width: 320px;
+                min-width: 280px;
+                font-size: 0.85rem;
+                left: 15px;
+                bottom: 15px;
+            }
+            
+            .wrist-console {
+                padding: 30px 20px;
+            }
+
+            .narrative-container {
+                padding: 20px;
+                margin-top: 20px;
+            }
+
+            .scene-location {
+                top: 60px;
+                font-size: 0.7rem;
+            }
+
+            .choices-container {
+                padding: 15px;
+            }
+
+            /* Mobile ending page adjustments */
+            #scene-ending {
+                padding: 15px;
+            }
+
+            .ending-title {
+                font-size: 1.8rem;
+            }
+
+            .ending-text {
+                font-size: 1.05rem;
+            }
+
+            .ending-stats {
+                padding: 20px;
+                font-size: 0.9rem;
+            }
+
+            .gallery-items {
+                grid-template-columns: 1fr;
+            }
+
+            .ending-actions {
+                flex-direction: column;
+            }
+
+            .ending-actions .menu-button {
+                width: 100%;
+            }
+        }
+
+        /* Technical readout font */
+        .technical {
+            font-family: 'Courier New', monospace;
+            color: var(--color-warning);
+            font-size: 1rem;
+        }
+
+        /* Pod visual */
+        .pod-visual {
+            width: 200px;
+            height: 200px;
+            margin: 30px auto;
+            position: relative;
+        }
+
+        .pod-outline {
+            width: 100%;
+            height: 100%;
+            border: 3px solid var(--color-glow);
+            border-radius: 50%;
+            box-shadow: 0 0 30px var(--color-glow), inset 0 0 30px rgba(0, 255, 255, 0.3);
+            animation: pod-pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pod-pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.8; }
+        }
+
+        .pod-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.9rem;
+            color: var(--color-danger);
+            text-align: center;
+        }
+
+        /* Settings modal */
+        .settings-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .settings-modal.active {
+            display: flex;
+        }
+
+        .settings-content {
+            background: var(--color-secondary);
+            border: 2px solid var(--color-glow);
+            border-radius: 15px;
+            padding: 40px;
+            max-width: 500px;
+            width: 90%;
+        }
+
+        .settings-title {
+            font-size: 1.8rem;
+            color: var(--color-glow);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .setting-group {
+            margin-bottom: 25px;
+        }
+
+        .setting-label {
+            display: block;
+            color: var(--color-text-primary);
+            margin-bottom: 10px;
+            font-size: 1rem;
+        }
+
+        .setting-control {
+            width: 100%;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--color-text-secondary);
+            color: var(--color-text-primary);
+            border-radius: 5px;
+            font-family: inherit;
+        }
+
+        .setting-slider {
+            width: 100%;
+            height: 6px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 3px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .setting-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: var(--color-glow);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--color-glow);
+        }
+
+        .setting-slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: var(--color-glow);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--color-glow);
+            border: none;
+        }
+
+        .setting-value {
+            display: inline-block;
+            margin-left: 10px;
+            color: var(--color-glow);
+        }
+
+        /* Scene transitions */
+        .transition-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: black;
+            z-index: 50;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+
+        .transition-overlay.active {
+            opacity: 1;
+        }
+
+        /* Scene title indicator */
+        .scene-title {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2rem;
+            color: var(--color-glow);
+            text-shadow: 0 0 30px var(--color-glow);
+            z-index: 60;
+            opacity: 0;
+            pointer-events: none;
+            text-align: center;
+            letter-spacing: 3px;
+        }
+
+        .scene-title.show {
+            animation: titleFade 3s ease;
+        }
+
+        @keyframes titleFade {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+            20% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(1.1); }
+        }
+
+        /* Particle effects */
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 3;
+            pointer-events: none;
+            opacity: 0;
+        }
+
+        .particles.active {
+            opacity: 1;
+        }
+
+        .particle {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: var(--color-glow);
+            border-radius: 50%;
+            animation: particleFloat 3s ease-in-out infinite;
+        }
+
+        @keyframes particleFloat {
+            0%, 100% { transform: translateY(0) translateX(0); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(-100px) translateX(20px); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <!-- Background layers -->
+        <div class="background menu-background" id="background"></div>
+        <div class="stars"></div>
+        <div class="warning-light" id="warningLight"></div>
+        <div class="vignette" id="vignette"></div>
+        <div class="signal-flash" id="signalFlash"></div>
+        
+        <!-- Status bar -->
+        <div class="status-bar" id="statusBar" style="display: none;">
+            <div class="status-item">
+                <div class="status-icon"></div>
+                <span>SYSTEM ACTIVE</span>
+            </div>
+            <div class="status-item">
+                <div class="status-icon warning"></div>
+                <span class="life-support-timer" id="lifeTimer">LIFE SUPPORT: 20:00</span>
+            </div>
+        </div>
+        
+        <!-- Mute button -->
+        <div class="mute-button" id="muteButton" title="Toggle Audio">🔊</div>
+        
+        <!-- Transition overlay -->
+        <div class="transition-overlay" id="transitionOverlay"></div>
+        
+        <!-- Scene title -->
+        <div class="scene-title" id="sceneTitle"></div>
+        
+        <!-- Particles -->
+        <div class="particles" id="particles"></div>
+        
+        <!-- Radio monitor -->
+        <div class="radio-monitor" id="radioMonitor">
+            <div class="radio-header">RADIO: RHYS - ENGINEERING MODULE</div>
+            <div class="radio-text" id="radioText"></div>
+        </div>
+        
+        <!-- Main Menu -->
+        <div class="scene active" id="main-menu">
+            <div class="wrist-console">
+                <h1 class="game-title-main">THE AETHEL STATION</h1>
+                <h2 class="game-title-sub">THE LAST SIGNAL</h2>
+                <p class="game-tagline">A dying station. One choice. Many endings.</p>
+                <div class="menu-buttons">
+                    <button class="menu-button" onclick="startGame()">NEW GAME</button>
+                    <button class="menu-button" onclick="toggleSettings()">SETTINGS</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Settings Modal -->
+        <div class="settings-modal" id="settingsModal">
+            <div class="settings-content">
+                <h2 class="settings-title">SETTINGS</h2>
+                <div class="setting-group">
+                    <label class="setting-label">Master Volume <span class="setting-value" id="volumeValue">70%</span></label>
+                    <input type="range" class="setting-slider" id="volumeSlider" min="0" max="100" value="70">
+                </div>
+                <div class="setting-group">
+                    <label class="setting-label">Text Speed <span class="setting-value" id="speedValue">Medium</span></label>
+                    <select class="setting-control" id="textSpeed">
+                        <option value="fast">Fast</option>
+                        <option value="medium" selected>Medium</option>
+                        <option value="slow">Slow</option>
+                    </select>
+                </div>
+                <div class="setting-group">
+                    <label class="setting-label">Visual Effects Intensity <span class="setting-value" id="intensityValue">High</span></label>
+                    <select class="setting-control" id="visualIntensity">
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high" selected>High</option>
+                    </select>
+                </div>
+                <button class="menu-button" onclick="toggleSettings()" style="width: 100%; margin-top: 20px;">CLOSE</button>
+            </div>
+        </div>
+        
+        <!-- Opening Scene -->
+        <div class="scene" id="scene-opening">
+            <div class="scene-location">COMMUNICATIONS HUB</div>
+            <div class="scene-content">
+                <div class="narrative-container">
+                    <p class="scene-text" data-text="Years after the DecLine event...">Years after the DecLine event...</p>
+                    <p class="scene-text" data-text="You are Elara, communications technician.">You are <strong>Elara</strong>, communications technician.</p>
+                    <p class="scene-text" data-text="Your only companion is Rhys, an engineer in another module.">Your only companion is <strong>Rhys</strong>, an engineer in another module.</p>
+                    <p class="scene-text" data-text="The station is dying. You are the last survivors.">The station is dying. You are the last survivors.</p>
+                </div>
+                <div id="openingContinue" class="continue-container" style="display: none;">
+                    <button class="continue-button" onclick="transitionToScene('scene-prep', 'COMMUNICATIONS HUB')">CONTINUE</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Power Management Scene (NEW) -->
+        <div class="scene" id="scene-power">
+            <div class="scene-location">POWER MANAGEMENT STATION</div>
+            <div class="scene-content">
+                <div class="narrative-container">
+                    <p class="scene-text" data-text="The auxiliary power grid flickers on your console.">The auxiliary power grid flickers on your console.</p>
+                    <p class="scene-text technical" data-text="POWER RESERVES: CRITICAL">POWER RESERVES: CRITICAL</p>
+                    <p class="scene-text" data-text="You have limited reserves. Boost life support to sustain another 12 hours, or divert that power to enhance comms detection?">You have limited reserves. Boost life support to sustain another 12 hours, or divert that power to enhance comms detection?</p>
+                </div>
+                <div class="choices-container">
+                    <div class="choices" id="powerChoiceContainer">
+                        <button class="choice-button appear" onclick="makePowerDecision('life-support')">Prioritize life support systems</button>
+                        <button class="choice-button appear" onclick="makePowerDecision('comms')">Enhance communications detection</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Station Logs Scene (NEW) -->
+        <div class="scene" id="scene-logs">
+            <div class="scene-location">DATA ARCHIVES</div>
+            <div class="scene-content">
+                <div class="narrative-container">
+                    <p class="scene-text" data-text="You access the station's encrypted logs.">You access the station's encrypted logs.</p>
+                    <p class="scene-text technical" data-text="ACCESSING: PROJECT EXODUS - CLASSIFIED" style="color: var(--color-danger);">ACCESSING: PROJECT EXODUS - CLASSIFIED</p>
+                    <p class="scene-text" data-text="The logs speak of something called 'Project Exodus'—a contingency plan. The data is fragmented, but the signal... if it's real... could be connected.">The logs speak of something called 'Project Exodus'—a contingency plan. The data is fragmented, but the signal... if it's real... could be connected.</p>
+                </div>
+                <div class="choices-container">
+                    <div class="choices" id="logsChoiceContainer">
+                        <button class="choice-button appear" onclick="makeLogsDecision('tell-rhys')">Tell Rhys about the logs immediately</button>
+                        <button class="choice-button appear" onclick="makeLogsDecision('hide')">Keep this information to yourself for now</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Prep Scene -->
+        <div class="scene" id="scene-prep">
+            <div class="scene-location">COMMUNICATIONS HUB</div>
+            <div class="scene-content">
+                <div class="narrative-container">
+                    <p class="scene-text" data-text="The comms hub is dark. Red warning lights pulse steadily.">The comms hub is dark. Red warning lights pulse steadily.</p>
+                    <p class="scene-text technical" data-text="LIFE SUPPORT: CRITICAL">LIFE SUPPORT: CRITICAL</p>
+                    <p class="scene-text technical" data-text="OXYGEN RESERVES: 20 MINUTES">OXYGEN RESERVES: 20 MINUTES</p>
+                    <p class="scene-text" data-text="You begin rerouting power to the escape pod. Your hands are steady despite the cold creeping into the station.">You begin rerouting power to the escape pod. Your hands are steady despite the cold creeping into the station.</p>
+                </div>
+                <div id="prepContinue" class="continue-container" style="display: none;">
+                    <button class="continue-button" onclick="showRadioWithDelay('Elara, we need to prep the escape pod. We don\'t have much time.', 'scene-signal')">CONTINUE</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Signal Examination Scene (NEW) -->
+        <div class="scene" id="scene-examine">
+            <div class="scene-location">COMMUNICATIONS HUB</div>
+            <div class="scene-content">
+                <div class="narrative-container">
+                    <p class="scene-text" data-text="The signal is deteriorating rapidly.">The signal is deteriorating rapidly.</p>
+                    <p class="scene-text technical glitch-text" data-text="SIGNAL INTEGRITY: 34%" style="color: var(--color-warning);">SIGNAL INTEGRITY: 34%</p>
+                    <p class="scene-text" data-text="You can boost power to the comms array, potentially getting a clearer reading, but it'll strain life support further.">You can boost power to the comms array, potentially getting a clearer reading, but it'll strain life support further.</p>
+                </div>
+                <div class="choices-container">
+                    <div class="choices" id="examineChoiceContainer">
+                        <button class="choice-button appear" onclick="makeExamineDecision('risk')">Risk it - boost power to maximum</button>
+                        <button class="choice-button appear" onclick="makeExamineDecision('accept')">Accept the corrupted signal as-is</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Hull Breach Scene (NEW) -->
+        <div class="scene" id="scene-breach">
+            <div class="scene-location">CORRIDOR - SECTION 7</div>
+            <div class="scene-content">
+                <div class="narrative-container">
+                    <p class="scene-text technical" data-text="ALERT: HULL BREACH DETECTED - SECTOR 4" style="color: var(--color-danger);">ALERT: HULL BREACH DETECTED - SECTOR 4</p>
+                    <p class="scene-text" data-text="The station shudders violently. Alarms scream through the corridors.">The station shudders violently. Alarms scream through the corridors.</p>
+                    <p class="scene-text" data-text="Metal groans. The temperature drops. Your breath forms clouds in the freezing air.">Metal groans. The temperature drops. Your breath forms clouds in the freezing air.</p>
+                    <p class="scene-text" id="breachContext" data-text=""></p>
+                </div>
+                <div id="breachContinue" class="continue-container" style="display: none;">
+                    <button class="continue-button" onclick="transitionToScene('scene-transit', 'CORRIDOR - SECTION 7')">CONTINUE</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Signal Arrives -->
+        <div class="scene" id="scene-signal">
+            <div class="scene-location">COMMUNICATIONS HUB</div>
+            <div class="scene-content">
+                <div class="narrative-container">
+                    <p class="scene-text" data-text="Suddenly, the comms console flares to life.">Suddenly, the comms console <strong>flares to life</strong>.</p>
+                    <p class="scene-text technical glitch-text" data-text="INCOMING TRANSMISSION..." style="color: var(--color-glow);">INCOMING TRANSMISSION...</p>
+                    <p class="scene-text glitch-text" data-text="Earth...survives...[STATIC]...do not...[STATIC]...come home..." style="font-style: italic;">"Earth...survives...[STATIC]...do not...[STATIC]...come home..."</p>
+                </div>
+                <div id="signalContinue" class="continue-container" style="display: none;">
+                    <button class="continue-button" onclick="triggerDecision1()">CONTINUE</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Decision 1 -->
+        <div class="scene" id="scene-decision1">
+            <div class="scene-location">COMMUNICATIONS HUB</div>
+            <div class="scene-content">
+                <div class="narrative-container">
+                    <p class="scene-text decision-prompt" data-text="What do you tell Rhys?">What do you tell Rhys?</p>
+                </div>
+                <div class="choices-container">
+                    <div class="choices" id="choice1Container">
+                        <button class="choice-button appear" onclick="makeDecision1('hopeful')">"It's real. I'm decoding it now."</button>
+                        <button class="choice-button appear" onclick="makeDecision1('reset')">"It's a ghost. A corrupted file. Ignore it."</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Extended Transit Scene -->
+        <div class="scene" id="scene-transit">
+            <div class="scene-location">CORRIDOR - SECTION 7</div>
+            <div class="scene-content">
+                <div class="narrative-container">
+                    <p class="scene-text" data-text="You move through the dying station.">You move through the dying station.</p>
+                    <p class="scene-text" data-text="The corridors grow darker. Metal groans around you. Your breath forms clouds in the freezing air.">The corridors grow darker. Metal groans around you. Your breath forms clouds in the freezing air.</p>
+                    <p class="scene-text" id="transitText" data-text="The escape pod bay is ahead. Your mind races with everything that has happened.">The escape pod bay is ahead. Your mind races with everything that has happened.</p>
+                </div>
+                <div id="transitContinue" class="continue-container" style="display: none;">
+                    <button class="continue-button" onclick="transitionToScene('scene-pod', 'ESCAPE POD BAY')">CONTINUE</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Pod Scene -->
+        <div class="scene" id="scene-pod">
+            <div class="scene-location">ESCAPE POD BAY</div>
+            <div class="scene-content">
+                <div class="narrative-container">
+                    <div class="pod-visual">
+                        <div class="pod-outline"></div>
+                        <div class="pod-text">OXYGEN<br>FOR ONE</div>
+                    </div>
+                    <p class="scene-text technical" data-text="SYSTEM CHECK COMPLETE" style="color: var(--color-danger);">SYSTEM CHECK COMPLETE</p>
+                    <p class="scene-text technical" data-text="OXYGEN RESERVES: SUFFICIENT FOR ONE OCCUPANT" style="color: var(--color-danger);">OXYGEN RESERVES: SUFFICIENT FOR ONE OCCUPANT</p>
+                </div>
+                <div id="podContinue" class="continue-container" style="display: none;">
+                    <button class="continue-button" onclick="triggerDecision2()">CONTINUE</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Decision 2 -->
+        <div class="scene" id="scene-decision2">
+            <div class="scene-location">ESCAPE POD BAY</div>
+            <div class="scene-content">
+                <div class="narrative-container">
+                    <p class="scene-text decision-title" data-text="THE FINAL CHOICE">THE FINAL CHOICE</p>
+                    <p class="scene-text" id="decision2Context" data-text=""></p>
+                </div>
+                <div class="choices-container">
+                    <div class="choices" id="choice2Container">
+                        <button class="choice-button appear" onclick="makeDecision2('survive')">[ ENTER THE POD - Survive ]</button>
+                        <button class="choice-button appear" onclick="makeDecision2('sacrifice')">[ SABOTAGE THE LOCK - Sacrifice yourself ]</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Ending Scene -->
+        <div class="scene" id="scene-ending">
+            <div class="scene-content ending-content">
+                <div class="ending-header">
+                    <h2 class="ending-title" id="endingTitle"></h2>
+                </div>
+                <div class="narrative-container">
+                    <p class="ending-text" id="endingText" data-text=""></p>
+                </div>
+                <div class="ending-stats">
+                    <div><strong>Your Journey:</strong></div>
+                    <div id="decision1Display"></div>
+                    <div id="decision2Display"></div>
+                    <div id="decision3Display"></div>
+                    <div id="decision4Display"></div>
+                    <div id="decision5Display"></div>
+                    <div id="timeDisplay"></div>
+                </div>
+                <div class="ending-gallery">
+                    <div class="gallery-title">ENDING GALLERY (8 PATHS)</div>
+                    <div class="gallery-items">
+                        <div class="gallery-item locked" id="ending1" data-ending="trusted-hope">Trusted Hope</div>
+                        <div class="gallery-item locked" id="ending2" data-ending="shared-sacrifice">Shared Sacrifice</div>
+                        <div class="gallery-item locked" id="ending3" data-ending="hopeful-burden">Hopeful Burden</div>
+                        <div class="gallery-item locked" id="ending4" data-ending="secrets-sacrifice">Secrets &amp; Sacrifice</div>
+                        <div class="gallery-item locked" id="ending5" data-ending="shared-pragmatism">Shared Pragmatism</div>
+                        <div class="gallery-item locked" id="ending6" data-ending="pragmatic-redemption">Pragmatic Redemption</div>
+                        <div class="gallery-item locked" id="ending7" data-ending="lonely-truth">Lonely Truth</div>
+                        <div class="gallery-item locked" id="ending8" data-ending="final-understanding">Final Understanding</div>
+                    </div>
+                </div>
+                <div class="ending-actions">
+                    <button class="menu-button" onclick="resetGame()">PLAY AGAIN</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="app.js"></script>
+</body>
+</html>
